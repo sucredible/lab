@@ -1,263 +1,62 @@
 <!doctype html>
 <html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>우리 반 대시보드</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#f3f5f8;--card:#fff;--ink:#1a1d21;--muted:#5b636e;--rule:#d9dee5;
-  --blue:#1d4f91;--tint:#eaf1fa;--ok:#1f7a4d;--ok-bg:#e3f4ea;--no:#b42318;--no-bg:#fdecea;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0f1318;--card:#171c23;--ink:#e8ebef;--muted:#a9b1bb;--rule:#323b46;
-  --blue:#7fb0ee;--tint:#1d2733;--ok:#6fd39c;--ok-bg:#16302a;--no:#ff9a8f;--no-bg:#3a1c1a}}
-:root[data-theme="dark"]{
-  --bg:#0f1318;--card:#171c23;--ink:#e8ebef;--muted:#a9b1bb;--rule:#323b46;
-  --blue:#7fb0ee;--tint:#1d2733;--ok:#6fd39c;--ok-bg:#16302a;--no:#ff9a8f;--no-bg:#3a1c1a}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;padding:20px max(16px,4vw) 8px}
-header h1{margin:0;font-size:24px}
-header .date{color:var(--muted)}
-header .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;padding:12px max(16px,4vw) 32px}
-@media (max-width:900px){main{grid-template-columns:1fr}}
-section{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:18px}
-h2{margin:0 0 12px;font-size:18px;display:flex;align-items:center;gap:8px}
-h2 .hint{font-size:13px;font-weight:400;color:var(--muted)}
-button,select,input{font:inherit;color:inherit}
-button{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:4px 10px;cursor:pointer}
-button:hover{border-color:var(--blue)}
-button.primary{background:var(--blue);border-color:var(--blue);color:var(--card)}
-select,input[type=text]{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>우리 반 대시보드</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <header>
+      <h1 id="title" contenteditable spellcheck="false">우리 반 대시보드</h1>
+      <span class="date" id="today"></span>
+      <div class="tools">
+        <button id="exportBtn" title="모든 데이터를 파일로 저장">백업 저장</button>
+        <button id="importBtn" title="백업 파일 불러오기">백업 불러오기</button>
+        <input type="file" id="importFile" accept=".json" hidden />
+      </div>
+    </header>
 
-/* 시간표 */
-.tt-wrap{overflow-x:auto}
-table.tt{width:100%;border-collapse:collapse;table-layout:fixed;min-width:460px}
-.tt th,.tt td{border:1px solid var(--rule);text-align:center;padding:0;height:46px}
-.tt thead th{background:var(--tint);font-weight:700;height:36px}
-.tt th.row{width:76px;background:var(--tint);font-weight:500;font-size:14px}
-.tt [contenteditable]{display:block;padding:8px 4px;outline:none;min-height:44px}
-.tt [contenteditable]:focus{background:var(--tint)}
-.tt .today{background:color-mix(in srgb,var(--blue) 10%,var(--card))}
-.tt thead th.today{background:var(--blue);color:var(--card)}
-.tt tr.now th.row{background:var(--blue);color:var(--card)}
-.tt tr.now td.today{outline:3px solid var(--blue);outline-offset:-3px}
-.tt th.row .time{display:block;font-size:11px;font-weight:400;opacity:.8}
+    <main>
+      <section>
+        <h2>시간표 <span class="hint">칸을 눌러 바로 수정</span></h2>
+        <div class="tt-wrap"><table class="tt" id="tt"></table></div>
+      </section>
 
-/* 제출현황 */
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.bar select{flex:1 1 160px}
-.stat{display:flex;gap:16px;align-items:center;margin:4px 0 12px;font-size:14px}
-.stat b{font-size:20px}
-.meter{flex:1;height:8px;background:var(--no-bg);border-radius:4px;overflow:hidden}
-.meter i{display:block;height:100%;background:var(--ok)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
-.st{border:1px solid var(--no);background:var(--no-bg);color:var(--no);border-radius:6px;padding:6px 4px;text-align:center;cursor:pointer;user-select:none;line-height:1.3}
-.st small{display:block;font-size:11px;opacity:.8}
-.st.done{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
-.st.done::after{content:" ✓"}
-.missing{margin-top:12px;font-size:14px;color:var(--muted)}
-.missing b{color:var(--no)}
-.empty{color:var(--muted);padding:12px 0}
+      <section>
+        <h2>제출현황 <span class="hint">이름을 눌러 제출 / 미제출 전환</span></h2>
+        <div class="bar">
+          <select id="taskSel" aria-label="과제 선택"></select>
+          <button class="primary" id="addTask">+ 과제</button>
+          <button id="renameTask">이름 변경</button>
+          <button id="delTask">삭제</button>
+          <button id="rosterBtn">명렬표</button>
+        </div>
+        <div class="stat" id="stat"></div>
+        <div class="grid" id="grid"></div>
+        <div class="missing" id="missing"></div>
+      </section>
+    </main>
 
-dialog{border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);width:min(480px,92vw)}
-dialog::backdrop{background:rgb(0 0 0/.4)}
-dialog textarea{width:100%;height:280px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:8px}
-dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-@media print{header .tools,.bar,button{display:none}body{background:#fff}}
-</style>
-</head>
-<body>
-<header>
-  <h1 id="title" contenteditable spellcheck="false">우리 반 대시보드</h1>
-  <span class="date" id="today"></span>
-  <div class="tools">
-    <button id="exportBtn" title="모든 데이터를 파일로 저장">백업 저장</button>
-    <button id="importBtn" title="백업 파일 불러오기">백업 불러오기</button>
-    <input type="file" id="importFile" accept=".json" hidden>
-  </div>
-</header>
+    <dialog id="rosterDlg">
+      <form method="dialog">
+        <h2>명렬표</h2>
+        <p class="hint" style="margin: 0 0 8px; color: var(--muted); font-size: 13px">
+          한 줄에 한 명씩 "번호 이름" 형식으로 적어 주세요. 엑셀에서 두 열을 복사해 붙여넣어도
+          됩니다.
+        </p>
+        <textarea id="rosterText" spellcheck="false"></textarea>
+        <div class="row">
+          <button value="cancel">취소</button
+          ><button class="primary" value="save" id="rosterSave">저장</button>
+        </div>
+      </form>
+    </dialog>
 
-<main>
-  <section>
-    <h2>시간표 <span class="hint">칸을 눌러 바로 수정</span></h2>
-    <div class="tt-wrap"><table class="tt" id="tt"></table></div>
-  </section>
-
-  <section>
-    <h2>제출현황 <span class="hint">이름을 눌러 제출 / 미제출 전환</span></h2>
-    <div class="bar">
-      <select id="taskSel" aria-label="과제 선택"></select>
-      <button class="primary" id="addTask">+ 과제</button>
-      <button id="renameTask">이름 변경</button>
-      <button id="delTask">삭제</button>
-      <button id="rosterBtn">명렬표</button>
-    </div>
-    <div class="stat" id="stat"></div>
-    <div class="grid" id="grid"></div>
-    <div class="missing" id="missing"></div>
-  </section>
-</main>
-
-<dialog id="rosterDlg">
-  <form method="dialog">
-    <h2>명렬표</h2>
-    <p class="hint" style="margin:0 0 8px;color:var(--muted);font-size:13px">한 줄에 한 명씩 "번호 이름" 형식으로 적어 주세요. 엑셀에서 두 열을 복사해 붙여넣어도 됩니다.</p>
-    <textarea id="rosterText" spellcheck="false"></textarea>
-    <div class="row"><button value="cancel">취소</button><button class="primary" value="save" id="rosterSave">저장</button></div>
-  </form>
-</dialog>
-
-<script>
-const KEY = 'homeroom-dashboard-v1';
-const DAYS = ['월','화','수','목','금'];
-const DEFAULT_ROWS = [
-  {label:'조회', time:'08:40'},
-  {label:'1교시', time:'09:00'},
-  {label:'2교시', time:'09:50'},
-  {label:'3교시', time:'10:40'},
-  {label:'4교시', time:'11:30'},
-  {label:'점심', time:'12:20'},
-  {label:'5교시', time:'13:20'},
-  {label:'6교시', time:'14:10'},
-];
-const PERIOD_MIN = 40; // 수업 길이(분), "지금" 표시용
-
-function defaults(){
-  return {
-    title:'우리 반 대시보드',
-    rows: DEFAULT_ROWS.map(r=>({...r})),
-    timetable: DEFAULT_ROWS.map((r,i)=> DAYS.map(()=> r.label==='점심' ? '점심시간' : r.label==='조회' ? '조회' : '')),
-    roster: Array.from({length:25},(_,i)=>({no:i+1,name:`학생${i+1}`})),
-    tasks: [{id:uid(), name:'가정통신문 회신', done:[]}],
-    current: null,
-  };
-}
-function uid(){return Math.random().toString(36).slice(2,10)}
-
-let S;
-function load(){
-  try{ S = JSON.parse(localStorage.getItem(KEY)) }catch(e){ S = null }
-  if(!S || !S.rows) S = defaults();
-  if(!S.current || !S.tasks.find(t=>t.id===S.current)) S.current = S.tasks[0]?.id ?? null;
-}
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)) }catch(e){} }
-
-/* ---------- 시간표 ---------- */
-const tt = document.getElementById('tt');
-function toMin(t){const [h,m]=(t||'').split(':').map(Number);return isNaN(h)?null:h*60+(m||0)}
-function renderTT(){
-  const now = new Date();
-  const dayIdx = now.getDay()-1; // 월=0
-  const nowMin = now.getHours()*60+now.getMinutes();
-  let html = '<thead><tr><th class="row"></th>' +
-    DAYS.map((d,i)=>`<th class="${i===dayIdx?'today':''}">${d}</th>`).join('') + '</tr></thead><tbody>';
-  S.rows.forEach((r,ri)=>{
-    const start = toMin(r.time);
-    const next = toMin(S.rows[ri+1]?.time);
-    const end = next ?? (start!=null ? start+PERIOD_MIN : null);
-    const isNow = dayIdx>=0 && dayIdx<5 && start!=null && nowMin>=start && nowMin<end;
-    html += `<tr class="${isNow?'now':''}"><th class="row"><span contenteditable data-r="${ri}" data-k="label">${esc(r.label)}</span><span class="time" contenteditable data-r="${ri}" data-k="time">${esc(r.time||'')}</span></th>`;
-    DAYS.forEach((_,di)=>{
-      html += `<td class="${di===dayIdx?'today':''}"><div contenteditable spellcheck="false" data-r="${ri}" data-d="${di}">${esc(S.timetable[ri][di]||'')}</div></td>`;
-    });
-    html += '</tr>';
-  });
-  tt.innerHTML = html + '</tbody>';
-}
-tt.addEventListener('input', e=>{
-  const el = e.target.closest('[contenteditable]'); if(!el) return;
-  const r = +el.dataset.r;
-  if(el.dataset.k) S.rows[r][el.dataset.k] = el.textContent.trim();
-  else S.timetable[r][+el.dataset.d] = el.textContent.trim();
-  save();
-});
-tt.addEventListener('focusout', ()=>{ if(!tt.contains(document.activeElement)) renderTT() });
-tt.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); e.target.blur() } });
-
-/* ---------- 제출현황 ---------- */
-const $ = id=>document.getElementById(id);
-function task(){ return S.tasks.find(t=>t.id===S.current) }
-function renderTasks(){
-  $('taskSel').innerHTML = S.tasks.map(t=>`<option value="${t.id}" ${t.id===S.current?'selected':''}>${esc(t.name)}</option>`).join('');
-  renderGrid();
-}
-function renderGrid(){
-  const t = task();
-  if(!t){ $('grid').innerHTML = '<div class="empty">"+ 과제"를 눌러 과제를 추가하세요.</div>'; $('stat').innerHTML=''; $('missing').innerHTML=''; return }
-  if(!S.roster.length){ $('grid').innerHTML = '<div class="empty">"명렬표"를 눌러 학생 명단을 입력하세요.</div>'; $('stat').innerHTML=''; $('missing').innerHTML=''; return }
-  const done = new Set(t.done);
-  $('grid').innerHTML = S.roster.map(s=>`<div class="st ${done.has(s.no)?'done':''}" role="button" tabindex="0" data-no="${s.no}"><small>${s.no}번</small>${esc(s.name)}</div>`).join('');
-  const n = S.roster.filter(s=>done.has(s.no)).length, total = S.roster.length;
-  $('stat').innerHTML = `<span>제출 <b>${n}</b> / ${total}</span><span class="meter"><i style="width:${total?n/total*100:0}%"></i></span><span>미제출 <b style="color:var(--no)">${total-n}</b></span>`;
-  const miss = S.roster.filter(s=>!done.has(s.no));
-  $('missing').innerHTML = miss.length ? `<b>미제출:</b> ${miss.map(s=>`${s.no} ${esc(s.name)}`).join(', ')}` : '모두 제출했어요.';
-}
-function toggle(el){
-  const no = +el.dataset.no, t = task();
-  const i = t.done.indexOf(no);
-  i>=0 ? t.done.splice(i,1) : t.done.push(no);
-  save(); renderGrid();
-}
-$('grid').addEventListener('click', e=>{ const el=e.target.closest('.st'); if(el) toggle(el) });
-$('grid').addEventListener('keydown', e=>{ const el=e.target.closest('.st'); if(el && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(el); document.querySelector(`.st[data-no="${el.dataset.no}"]`)?.focus() } });
-$('taskSel').onchange = e=>{ S.current = e.target.value; save(); renderGrid() };
-$('addTask').onclick = ()=>{
-  const name = prompt('과제 이름', ''); if(!name?.trim()) return;
-  const t = {id:uid(), name:name.trim(), done:[]}; S.tasks.unshift(t); S.current = t.id; save(); renderTasks();
-};
-$('renameTask').onclick = ()=>{ const t=task(); if(!t) return; const name=prompt('새 이름', t.name); if(!name?.trim()) return; t.name=name.trim(); save(); renderTasks() };
-$('delTask').onclick = ()=>{ const t=task(); if(!t || !confirm(`"${t.name}" 과제를 삭제할까요?`)) return; S.tasks=S.tasks.filter(x=>x!==t); S.current=S.tasks[0]?.id??null; save(); renderTasks() };
-
-/* 명렬표 */
-$('rosterBtn').onclick = ()=>{ $('rosterText').value = S.roster.map(s=>`${s.no} ${s.name}`).join('\n'); $('rosterDlg').showModal() };
-$('rosterDlg').addEventListener('close', ()=>{
-  if($('rosterDlg').returnValue!=='save') return;
-  const lines = $('rosterText').value.split('\n').map(l=>l.trim()).filter(Boolean);
-  let auto = 0;
-  const roster = [];
-  for(const l of lines){
-    const m = l.match(/^(\d+)[\s.,\t번]*(.+)$/);
-    if(m){ roster.push({no:+m[1], name:m[2].trim()}); auto = Math.max(auto,+m[1]) }
-    else roster.push({no:++auto, name:l});
-  }
-  S.roster = roster.sort((a,b)=>a.no-b.no);
-  const valid = new Set(S.roster.map(s=>s.no));
-  S.tasks.forEach(t=> t.done = t.done.filter(n=>valid.has(n)));
-  save(); renderGrid();
-});
-
-/* 백업 */
-$('exportBtn').onclick = ()=>{
-  const blob = new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `학급대시보드_${new Date().toISOString().slice(0,10)}.json`; a.click();
-};
-$('importBtn').onclick = ()=> $('importFile').click();
-$('importFile').onchange = async e=>{
-  const f = e.target.files[0]; if(!f) return;
-  try{ const d = JSON.parse(await f.text()); if(!d.rows||!d.roster) throw 0; S=d; save(); init() }
-  catch{ alert('백업 파일을 읽을 수 없어요.') }
-  e.target.value='';
-};
-
-/* 제목 */
-$('title').addEventListener('input', e=>{ S.title = e.target.textContent.trim(); save() });
-$('title').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); e.target.blur() } });
-
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function init(){
-  load();
-  $('title').textContent = S.title || '우리 반 대시보드';
-  $('today').textContent = new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
-  renderTT(); renderTasks();
-}
-init();
-setInterval(()=>{ if(!tt.contains(document.activeElement)) renderTT() }, 60000);
-</script>
-</body>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
