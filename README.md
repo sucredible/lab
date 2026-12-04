@@ -38,6 +38,8 @@ src/submissions.ts  제출현황 그리기와 클릭 처리
 src/main.ts         버튼·대화상자 연결, 시작점
 src/style.css       스타일 (라이트/다크)
 tests/              Vitest 테스트
+supabase/           데이터베이스 스키마(마이그레이션)와 권한 검사
+docs/schema.md      스키마 설계와 개인정보 원칙
 ```
 
 ## 주의
