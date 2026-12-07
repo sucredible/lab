@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+.DS_Store
+# 학생 정보가 담긴 백업 파일은 공개 저장소에 올리지 않기
+학급대시보드_*.json
