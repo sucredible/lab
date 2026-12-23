@@ -1,5 +1,7 @@
 export const DAYS = ['월', '화', '수', '목', '금'] as const;
 export const STORAGE_KEY = 'homeroom-dashboard-v1';
+/** 읽을 수 없게 된 저장값의 원본을 옮겨 두는 곳 */
+export const BROKEN_KEY = `${STORAGE_KEY}-broken`;
 /** 마지막 행의 수업 길이(분). 나머지 행은 다음 행 시작 시각까지로 본다. */
 export const PERIOD_MIN = 40;
 
@@ -55,25 +57,64 @@ export function createDefaultState(): DashboardState {
   };
 }
 
-function isState(v: unknown): v is DashboardState {
-  if (!v || typeof v !== 'object') return false;
-  const s = v as Partial<DashboardState>;
-  return (
-    Array.isArray(s.rows) &&
-    Array.isArray(s.timetable) &&
-    Array.isArray(s.roster) &&
-    Array.isArray(s.tasks)
-  );
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function listOf<T>(v: unknown, read: (item: unknown) => T | null): T[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: T[] = [];
+  for (const item of v) {
+    const parsed = read(item);
+    if (parsed === null) return null;
+    out.push(parsed);
+  }
+  return out;
+}
+
+const readText = (v: unknown) => (typeof v === 'string' ? v : null);
+const readNumber = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+function readRow(v: unknown): Row | null {
+  if (!isObject(v) || typeof v.label !== 'string' || typeof v.time !== 'string') return null;
+  return { label: v.label, time: v.time };
+}
+
+function readStudent(v: unknown): Student | null {
+  if (!isObject(v) || typeof v.name !== 'string') return null;
+  const no = readNumber(v.no);
+  return no === null ? null : { no, name: v.name };
+}
+
+function readTask(v: unknown): Task | null {
+  if (!isObject(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null;
+  const done = listOf(v.done ?? [], readNumber);
+  return done && { id: v.id, name: v.name, done };
+}
+
+/** 모든 값의 형식을 확인하고 아는 항목만 옮긴다. 일부만 버리면 모르게 사라지므로 하나라도 틀리면 null. */
+function readState(v: unknown): DashboardState | null {
+  if (!isObject(v)) return null;
+  const rows = listOf(v.rows, readRow);
+  const cells = listOf(v.timetable, (row) => listOf(row, readText));
+  const roster = listOf(v.roster, readStudent);
+  const tasks = listOf(v.tasks, readTask);
+  if (!rows || !cells || !roster || !tasks) return null;
+  return {
+    title: readText(v.title) ?? '',
+    rows,
+    timetable: rows.map((_, r) => DAYS.map((_, d) => cells[r]?.[d] ?? '')),
+    roster,
+    tasks,
+    current: tasks.find((t) => t.id === v.current)?.id ?? tasks[0]?.id ?? null,
+  };
 }
 
 /** JSON 문자열(저장소 값이나 백업 파일)을 상태로 바꾼다. 잘못된 값이면 null. */
 export function parseState(json: string | null): DashboardState | null {
   if (!json) return null;
   try {
-    const v: unknown = JSON.parse(json);
-    if (!isState(v)) return null;
-    if (!v.current || !v.tasks.some((t) => t.id === v.current)) v.current = v.tasks[0]?.id ?? null;
-    return v;
+    return readState(JSON.parse(json));
   } catch {
     return null;
   }
@@ -89,17 +130,52 @@ export function loadState(storage: Pick<Storage, 'getItem'> | undefined): Dashbo
   return parseState(raw) ?? createDefaultState();
 }
 
-export function saveState(storage: Pick<Storage, 'setItem'> | undefined, state: DashboardState) {
+/** 저장에 성공했는지 돌려준다. 실패해도 화면은 계속 동작한다. */
+export function saveState(
+  storage: Pick<Storage, 'setItem'> | undefined,
+  state: DashboardState,
+): boolean {
+  if (!storage) return false;
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    /* 저장 실패는 무시: 화면은 계속 동작 */
+    return false;
   }
 }
 
 /**
+ * 저장값이 손상됐으면 덮어쓰기 전에 원본을 따로 옮겨 둔다.
+ * `kept`가 false면 옮기지 못한 것이므로, 원본을 지키려면 저장하지 말아야 한다.
+ */
+export function rescueBroken(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined,
+): { raw: string; kept: boolean } | null {
+  try {
+    const raw = storage?.getItem(STORAGE_KEY) ?? null;
+    const earlier = storage?.getItem(BROKEN_KEY) ?? null;
+    if (!raw || parseState(raw)) return earlier ? { raw: earlier, kept: true } : null;
+    if (earlier && earlier !== raw) return { raw, kept: false };
+    try {
+      storage?.setItem(BROKEN_KEY, raw);
+      return { raw, kept: true };
+    } catch {
+      return { raw, kept: false };
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** 이 브라우저에 저장된 대시보드 데이터를 모두 지운다. */
+export function clearStorage(storage: Pick<Storage, 'removeItem'> | undefined) {
+  storage?.removeItem(STORAGE_KEY);
+  storage?.removeItem(BROKEN_KEY);
+}
+
+/**
  * 명렬표 텍스트를 학생 목록으로 바꾼다.
- * "12 홍길동", "12번 홍길동", "12\t홍길동"(엑셀 복사)을 받고, 번호가 없으면 앞 번호 다음으로 매긴다.
+ * "12 별", "12번 별", "12\t별"(엑셀 복사)을 받고, 번호가 없으면 앞 번호 다음으로 매긴다.
  */
 export function parseRoster(text: string): Student[] {
   let last = 0;
@@ -123,11 +199,59 @@ export function formatRoster(roster: Student[]): string {
   return roster.map((s) => `${s.no} ${s.name}`).join('\n');
 }
 
-/** 새 명렬표를 적용하고, 사라진 번호의 제출 기록은 지운다. */
-export function applyRoster(state: DashboardState, roster: Student[]) {
+export interface RosterPlan {
+  /** 새 번호 → 이전 번호. 이름이 같은 학생을 찾아 기록을 따라가게 한다. */
+  from: Map<number, number>;
+  /** 번호는 같은데 이름이 달라졌고 제출 기록이 있는 학생. 같은 사람인지는 선생님만 안다. */
+  renamed: { no: number; before: string; after: string }[];
+  /** 새 명단에서 찾을 수 없어 제출 기록이 지워질 학생 */
+  dropped: Student[];
+}
+
+export function planRoster(state: DashboardState, roster: Student[]): RosterPlan {
+  const from = new Map<number, number>();
+  let before = [...state.roster];
+  let after = [...roster];
+  const link = (a: Student, b: Student) => {
+    from.set(a.no, b.no);
+    after = after.filter((s) => s !== a);
+    before = before.filter((s) => s !== b);
+  };
+
+  // 1) 번호와 이름이 모두 같은 학생
+  for (const a of [...after]) {
+    const b = before.find((s) => s.no === a.no && s.name === a.name);
+    if (b) link(a, b);
+  }
+  // 2) 번호만 바뀐 학생. 같은 이름이 여럿이면 누구인지 알 수 없으므로 잇지 않는다.
+  for (const a of [...after]) {
+    const same = before.filter((s) => s.name === a.name);
+    if (same.length === 1 && after.filter((s) => s.name === a.name).length === 1) link(a, same[0]);
+  }
+  // 3) 이름만 바뀐 학생
+  const hasRecord = (s: Student) => state.tasks.some((t) => t.done.includes(s.no));
+  const renamed: RosterPlan['renamed'] = [];
+  for (const a of [...after]) {
+    const b = before.find((s) => s.no === a.no);
+    if (!b || from.has(a.no)) continue;
+    link(a, b);
+    if (hasRecord(b)) renamed.push({ no: a.no, before: b.name, after: a.name });
+  }
+  return { from, renamed, dropped: before.filter(hasRecord) };
+}
+
+/**
+ * 새 명렬표를 적용하고 제출 기록을 학생을 따라 옮긴다. 명단에서 빠진 학생의 기록은 지운다.
+ * 이름만 바뀐 번호는 `keepRenamed`가 true면 같은 학생으로 보고 기록을 남긴다.
+ */
+export function applyRoster(state: DashboardState, roster: Student[], keepRenamed = true) {
+  const { from, renamed } = planRoster(state, roster);
+  if (!keepRenamed) for (const r of renamed) from.delete(r.no);
+  for (const t of state.tasks) {
+    const done = new Set(t.done);
+    t.done = [...from].filter(([, old]) => done.has(old)).map(([no]) => no);
+  }
   state.roster = roster;
-  const valid = new Set(roster.map((s) => s.no));
-  for (const t of state.tasks) t.done = t.done.filter((n) => valid.has(n));
 }
 
 export function toggleSubmission(task: Task, no: number) {
