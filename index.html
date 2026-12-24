@@ -17,9 +17,24 @@
       <div class="tools">
         <button id="exportBtn" title="모든 데이터를 파일로 저장">백업 저장</button>
         <button id="importBtn" title="백업 파일 불러오기">백업 불러오기</button>
+        <button id="clearBtn" title="공용 PC를 떠나기 전에 이 브라우저의 데이터를 지우기">
+          이 PC에서 지우기
+        </button>
         <input type="file" id="importFile" accept=".json" hidden />
       </div>
     </header>
+
+    <div class="notice" id="brokenNotice" role="alert" hidden>
+      <span
+        >저장된 데이터가 손상되어 읽지 못했습니다. 원본은 지우지 않고 따로 두었으니 내려받아
+        보관하세요.</span
+      >
+      <button id="brokenSave">원본 내려받기</button>
+      <button id="brokenClear">원본 지우기</button>
+    </div>
+    <div class="notice" id="saveNotice" role="alert" hidden>
+      이 브라우저에 저장하지 못했습니다. 창을 닫으면 바뀐 내용이 사라지니 "백업 저장"을 눌러 주세요.
+    </div>
 
     <main>
       <section>
@@ -46,13 +61,25 @@
       <form method="dialog">
         <h2>명렬표</h2>
         <p class="hint" style="margin: 0 0 8px; color: var(--muted); font-size: 13px">
-          한 줄에 한 명씩 "번호 이름" 형식으로 적어 주세요. 엑셀에서 두 열을 복사해 붙여넣어도
-          됩니다.
+          한 줄에 한 명씩 "번호 별명" 형식으로 적어 주세요. 입력한 내용은 이 PC의 브라우저에 남으니
+          <b>실명은 적지 마세요.</b>
         </p>
         <textarea id="rosterText" spellcheck="false"></textarea>
         <div class="row">
           <button value="cancel">취소</button
           ><button class="primary" value="save" id="rosterSave">저장</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="rosterCheckDlg">
+      <form method="dialog">
+        <h2>저장 전 확인</h2>
+        <p id="rosterCheckText" style="white-space: pre-line"></p>
+        <div class="row">
+          <button value="cancel">돌아가기</button>
+          <button value="other" id="rosterOther">다른 학생 (기록 지움)</button>
+          <button class="primary" value="keep" id="rosterKeep">저장</button>
         </div>
       </form>
     </dialog>

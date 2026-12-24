@@ -131,6 +131,21 @@ input[type='text'] {
   padding: 4px 8px;
 }
 
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px max(16px, 4vw) 0;
+  padding: 10px 14px;
+  border: 1px solid var(--no);
+  border-radius: 8px;
+  background: var(--no-bg);
+}
+.notice[hidden] {
+  display: none;
+}
+
 /* 시간표 */
 .tt-wrap {
   overflow-x: auto;
@@ -288,6 +303,7 @@ dialog textarea {
 dialog .row {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }

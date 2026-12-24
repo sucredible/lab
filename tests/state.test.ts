@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyRoster,
+  BROKEN_KEY,
   createDefaultState,
   currentRowIndex,
   loadState,
   parseRoster,
   parseState,
+  planRoster,
+  rescueBroken,
   saveState,
   STORAGE_KEY,
   submissionSummary,
@@ -59,6 +62,52 @@ describe('submissions', () => {
   });
 });
 
+describe('roster changes', () => {
+  const setup = (text: string, done: number[]) => {
+    const state = createDefaultState();
+    state.roster = parseRoster(text);
+    state.tasks[0].done = done;
+    return state;
+  };
+
+  it('moves submissions with the student when numbers shift', () => {
+    const state = setup('1 가\n2 나\n3 다\n4 라', [2, 4]);
+    const next = parseRoster('1 가\n2 다\n3 라');
+    expect(planRoster(state, next)).toMatchObject({
+      renamed: [],
+      dropped: [{ no: 2, name: '나' }],
+    });
+    applyRoster(state, next);
+    expect(state.tasks[0].done).toEqual([3]);
+  });
+
+  it('handles two students swapping numbers', () => {
+    const state = setup('1 가\n2 나', [1]);
+    applyRoster(state, parseRoster('1 나\n2 가'));
+    expect(state.tasks[0].done).toEqual([2]);
+  });
+
+  it('reports a new name on the same number and keeps or clears its record', () => {
+    const next = parseRoster('1 별\n2 달');
+    const kept = setup('1 가\n2 나', [1]);
+    expect(planRoster(kept, next).renamed).toEqual([{ no: 1, before: '가', after: '별' }]);
+    applyRoster(kept, next, true);
+    expect(kept.tasks[0].done).toEqual([1]);
+
+    const cleared = setup('1 가\n2 나', [1]);
+    applyRoster(cleared, next, false);
+    expect(cleared.tasks[0].done).toEqual([]);
+  });
+
+  it('does not guess between students with the same name', () => {
+    const state = setup('1 별\n2 별\n3 달', [1]);
+    const next = parseRoster('4 별\n5 달');
+    expect(planRoster(state, next).dropped).toEqual([{ no: 1, name: '별' }]);
+    applyRoster(state, next);
+    expect(state.tasks[0].done).toEqual([]);
+  });
+});
+
 describe('currentRowIndex', () => {
   const rows = createDefaultState().rows;
   // 2026-12-04는 금요일
@@ -96,5 +145,53 @@ describe('storage', () => {
     expect(parseState('{not json')).toBeNull();
     expect(parseState('{"rows":[]}')).toBeNull();
     expect(loadState(undefined).rows).toHaveLength(8);
+  });
+
+  it('rejects data with a malformed item anywhere', () => {
+    const good = createDefaultState();
+    const parse = (patch: object) => parseState(JSON.stringify({ ...good, ...patch }));
+    expect(parse({})).toEqual(good);
+    expect(parse({ roster: [null] })).toBeNull();
+    expect(parse({ roster: [{ no: '1"><img src=x>', name: '가' }] })).toBeNull();
+    expect(parse({ tasks: [{ id: 't', name: '과제', done: ['1'] }] })).toBeNull();
+    expect(parse({ rows: [{ label: '조회' }] })).toBeNull();
+    expect(parse({ timetable: [[1]] })).toBeNull();
+  });
+
+  it('fills in values that older data may lack', () => {
+    const { rows, roster } = createDefaultState();
+    const v = parseState(
+      JSON.stringify({ rows, roster, timetable: [], tasks: [{ id: 't', name: '과제' }] }),
+    );
+    expect(v?.timetable).toHaveLength(8);
+    expect(v?.timetable[7]).toEqual(['', '', '', '', '']);
+    expect(v?.tasks[0].done).toEqual([]);
+    expect(v?.current).toBe('t');
+  });
+
+  it('keeps the original of unreadable data and reports when it cannot', () => {
+    const mem = new Map([[STORAGE_KEY, '{broken']]);
+    const storage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+    };
+    expect(rescueBroken(storage)).toEqual({ raw: '{broken', kept: true });
+    saveState(storage, createDefaultState());
+    expect(mem.get(BROKEN_KEY)).toBe('{broken');
+    expect(rescueBroken(storage)).toEqual({ raw: '{broken', kept: true });
+
+    mem.set(STORAGE_KEY, '{another');
+    expect(rescueBroken(storage)).toEqual({ raw: '{another', kept: false });
+    expect(mem.get(BROKEN_KEY)).toBe('{broken');
+  });
+
+  it('reports whether saving worked', () => {
+    const full = {
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(saveState(full, createDefaultState())).toBe(false);
+    expect(saveState(undefined, createDefaultState())).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ export function renderTaskOptions(els: SubmissionEls, state: DashboardState) {
   els.taskSel.innerHTML = state.tasks
     .map(
       (t) =>
-        `<option value="${t.id}" ${t.id === state.current ? 'selected' : ''}>${esc(t.name)}</option>`,
+        `<option value="${esc(t.id)}" ${t.id === state.current ? 'selected' : ''}>${esc(t.name)}</option>`,
     )
     .join('');
   renderGrid(els, state);
@@ -36,14 +36,14 @@ export function renderGrid(els: SubmissionEls, state: DashboardState) {
   els.grid.innerHTML = state.roster
     .map(
       (s) =>
-        `<div class="st ${done.has(s.no) ? 'done' : ''}" role="button" tabindex="0" aria-pressed="${done.has(s.no)}" data-no="${s.no}"><small>${s.no}번</small>${esc(s.name)}</div>`,
+        `<div class="st ${done.has(s.no) ? 'done' : ''}" role="button" tabindex="0" aria-pressed="${done.has(s.no)}" data-no="${esc(s.no)}"><small>${esc(s.no)}번</small>${esc(s.name)}</div>`,
     )
     .join('');
   const { submitted, missing, total } = submissionSummary(task, state.roster);
   const pct = total ? (submitted.length / total) * 100 : 0;
   els.stat.innerHTML = `<span>제출 <b>${submitted.length}</b> / ${total}</span><span class="meter"><i style="width:${pct}%"></i></span><span>미제출 <b class="no">${missing.length}</b></span>`;
   els.missing.innerHTML = missing.length
-    ? `<b>미제출:</b> ${missing.map((s) => `${s.no} ${esc(s.name)}`).join(', ')}`
+    ? `<b>미제출:</b> ${missing.map((s) => `${esc(s.no)} ${esc(s.name)}`).join(', ')}`
     : '모두 제출했어요.';
 }
 
